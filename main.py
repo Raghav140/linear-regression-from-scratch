@@ -16,7 +16,7 @@ from typing import List
 
 import numpy as np
 
-from src.config.config import ExperimentConfig, get_default_config
+from src.config.config import ExperimentConfig, get_default_config, load_config_from_json
 from src.data.data_loader import load_csv_dataset, train_test_split
 from src.evaluation.metrics import mean_absolute_error, mean_squared_error, r2_score
 from src.model.linear_regression import LinearRegression, LinearRegressionConfig
@@ -46,6 +46,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--test-split", type=float, default=None, help="Fraction of data used for testing.")
     parser.add_argument("--model-path", type=str, default=None, help="Path to save or load the model (.npz).")
     parser.add_argument(
+        "--config-path",
+        type=str,
+        default=None,
+        help="Optional path to a JSON config file overriding default hyperparameters.",
+    )
+    parser.add_argument(
         "--no-plots",
         action="store_true",
         help="Disable saving of plots (loss curve and regression line).",
@@ -65,7 +71,10 @@ def build_experiment_config(args: argparse.Namespace) -> ExperimentConfig:
     Construct an `ExperimentConfig` instance, overriding defaults with CLI arguments.
     """
 
-    cfg = get_default_config()
+    if args.config_path is not None:
+        cfg = load_config_from_json(args.config_path)
+    else:
+        cfg = get_default_config()
 
     if args.epochs is not None:
         cfg.epochs = args.epochs
@@ -106,6 +115,7 @@ def run_training(cfg: ExperimentConfig, save_plots: bool) -> None:
     model_config = LinearRegressionConfig(
         learning_rate=cfg.learning_rate,
         epochs=cfg.epochs,
+        l2_reg=cfg.l2_reg,
     )
     model = LinearRegression(config=model_config)
     trainer = Trainer(model=model, logger=logger)

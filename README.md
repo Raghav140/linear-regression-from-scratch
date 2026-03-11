@@ -13,6 +13,17 @@ The project is intentionally beginner-friendly while following professional engi
 
 ---
 
+## Quick Start
+
+If you just want to see it run end-to-end:
+
+```bash
+pip install -r requirements.txt
+python main.py --epochs 1000 --lr 0.01
+```
+
+---
+
 ## What is Linear Regression?
 
 Linear Regression models the relationship between an input variable \( x \) and an output variable \( y \) using a straight line:
@@ -136,7 +147,7 @@ linear-regression-from-scratch/
   - `logger.py`: configure console + file logging.
   - `visualization.py`: scatter plots, regression line, and loss curve.
 - **Config (`src/config/config.py`)**
-  - `ExperimentConfig` dataclass for hyperparameters, data paths, and artefact locations.
+  - `ExperimentConfig` dataclass for hyperparameters, data paths, artefact locations, and L2 regularization strength.
 
 ---
 
@@ -214,6 +225,162 @@ This:
 
 ---
 
+## CLI Options (Summary)
+
+The `main.py` script supports the following arguments:
+
+- `--epochs` (int): number of training epochs (default: from `ExperimentConfig`).
+- `--lr` (float): learning rate for gradient descent.
+- `--random-seed` (int): seed for reproducibility.
+- `--test-split` (float): fraction of data used for testing (0–1).
+- `--data-path` (str): path to a CSV dataset.
+- `--model-path` (str): path to save or load the `.npz` model file.
+- `--config-path` (str): path to a JSON config file to override defaults.
+- `--no-plots`: disable saving plots.
+- `--predict` (floats): if provided, run prediction mode using a saved model.
+
+Typical commands:
+
+```bash
+# Train with defaults
+python main.py
+
+# Train with custom hyperparameters and dataset
+python main.py --data-path data/my_dataset.csv --epochs 1500 --lr 0.005 --test-split 0.25
+
+# Prediction-only mode with a saved model
+python main.py --model-path artifacts/linear_regression_model.npz --predict 1.0 2.0 3.5
+```
+
+---
+
+## Using a Custom Dataset
+
+To use your own data:
+
+1. Create a CSV file with **two columns** named exactly:
+   - `feature`
+   - `target`
+2. Save it anywhere in the project (e.g., `data/my_dataset.csv`).
+3. Run:
+
+```bash
+python main.py --data-path data/my_dataset.csv --epochs 1000 --lr 0.01
+```
+
+The code will:
+
+- load the CSV with pandas
+- convert to NumPy arrays
+- split into train/test sets
+- train, evaluate, and (optionally) generate plots, exactly as with the sample dataset.
+
+---
+
+## Configuration File (JSON)
+
+Instead of passing all hyperparameters via the CLI, you can keep them in a small JSON file and pass its path to `--config-path`.
+
+Example `config/experiment.json`:
+
+```json
+{
+  "learning_rate": 0.01,
+  "epochs": 1500,
+  "random_seed": 123,
+  "test_split": 0.25,
+  "data_path": "data/sample_dataset.csv",
+  "model_path": "artifacts/linear_regression_model.npz",
+  "plots_dir": "artifacts/plots",
+  "l2_reg": 0.0
+}
+```
+
+Run with:
+
+```bash
+python main.py --config-path config/experiment.json
+```
+
+You can still override any values via CLI flags (for example, `--epochs 2000`).
+
+---
+
+## Using the Model as a Library
+
+You can also import and use the model directly in Python code or a notebook:
+
+```python
+import numpy as np
+
+from src.model.linear_regression import LinearRegression, LinearRegressionConfig
+
+x = np.array([[1.0], [2.0], [3.0], [4.0], [5.0]])
+y = 2.0 * x + 1.0
+
+config = LinearRegressionConfig(learning_rate=0.01, epochs=1000)
+model = LinearRegression(config=config)
+model.fit(x, y)
+
+preds = model.predict(np.array([[6.0], [7.0]]))
+print(preds)
+```
+
+You can also save and reload the trained model:
+
+```python
+model.save_model("artifacts/linear_regression_model.npz")
+loaded = LinearRegression.load_model("artifacts/linear_regression_model.npz")
+```
+
+---
+
+## Logging and Artifacts
+
+During training, the project produces:
+
+- **Logs**
+  - Console logs with epoch and loss values.
+  - A log file in `logs/training.log` (created automatically).
+- **Model file**
+  - `artifacts/linear_regression_model.npz` (configurable via `--model-path`).
+- **Plots**
+  - `artifacts/plots/loss_curve.png`
+  - `artifacts/plots/regression_line.png`
+
+These outputs make it easy to inspect training, reload models, and showcase results in your portfolio.
+
+---
+
+## Notebook Usage
+
+An example notebook is provided at `notebooks/exploration.ipynb`.
+
+To run it:
+
+1. Install Jupyter:
+
+   ```bash
+   pip install notebook  # or jupyterlab
+   ```
+
+2. Launch Jupyter from the project root:
+
+   ```bash
+   jupyter notebook
+   ```
+
+3. Open `notebooks/exploration.ipynb` and run all cells.
+
+The notebook:
+
+- loads the default config and sample dataset
+- trains the linear regression model
+- visualizes the training loss curve
+- visualizes the regression line on top of the data
+
+---
+
 ## Example Output
 
 After training on the sample dataset (which follows \( y = 2x + 1 \)), you should see logs similar to:
@@ -230,6 +397,8 @@ The learned parameters \( w \) and \( b \) should be close to:
 - \( w \\approx 2.0 \)
 - \( b \\approx 1.0 \)
 
+On a very small test set (for example, a single point after splitting), the variance of the targets can be zero; in that edge case, this project defines R² as 0.0 to indicate that the metric is not informative, even though the model may still fit the underlying line very well.
+
 ---
 
 ## Visualization Examples
@@ -242,6 +411,12 @@ The learned parameters \( w \) and \( b \) should be close to:
   - Shows how gradient descent steadily reduces the loss.
 
 Both plots are automatically saved into `artifacts/plots/` when you run `main.py` (unless `--no-plots` is set).
+
+On GitHub, the actual images can be rendered directly in this README:
+
+![Training Loss Curve](artifacts/plots/loss_curve.png)
+
+![Regression Line](artifacts/plots/regression_line.png)
 
 ---
 
@@ -300,6 +475,7 @@ This project is designed to be **reproducible**:
   - `test_split`
   - `data_path`
   - `model_path`
+  - `l2_reg`
 - `set_global_seed` sets NumPy's random seed.
 - Train/test splitting is deterministic given the same seed.
 - Model parameters can be saved and reloaded from `.npz` files.
@@ -329,8 +505,8 @@ Some ideas to extend this project:
 
 - Support **multivariate** linear regression (multiple features).
 - Implement different **optimizers** (e.g., SGD, momentum).
-- Add **regularization** (L1/L2).
-- Provide a small **configuration file** (YAML/JSON) loader.
+- Extend regularization with **L1** and elastic-net style penalties.
+- Provide a small configuration file loader for additional formats (e.g. YAML).
 - Package the library for installation with `pip`.
 - Add more **rich visualizations** and interactive notebooks.
 

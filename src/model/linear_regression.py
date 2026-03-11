@@ -25,10 +25,20 @@ class LinearRegressionConfig:
         Step size used by gradient descent.
     epochs:
         Number of passes over the training data.
+    Attributes
+    ----------
+    learning_rate:
+        Step size used by gradient descent.
+    epochs:
+        Number of passes over the training data.
+    l2_reg:
+        Strength of L2 regularization applied to the weight parameter.
+        Set to 0.0 to disable regularization.
     """
 
     learning_rate: float = 0.01
     epochs: int = 1000
+    l2_reg: float = 0.0
 
 
 class LinearRegression:
@@ -105,9 +115,8 @@ class LinearRegression:
             raise ValueError("Only univariate inputs are supported. Expected shape (n_samples,) or (n_samples, 1).")
         return x
 
-    @staticmethod
-    def compute_loss(y_true: np.ndarray, y_pred: np.ndarray) -> float:
-        """
+    def compute_loss(self, y_true: np.ndarray, y_pred: np.ndarray) -> float:
+        r"""
         Compute Mean Squared Error (MSE) loss.
 
         MSE is defined as:
@@ -132,7 +141,15 @@ class LinearRegression:
         if y_true.shape != y_pred.shape:
             raise ValueError("Shapes of y_true and y_pred must match.")
         errors = y_true - y_pred
-        return float(np.mean(errors**2))
+
+        mse = float(np.mean(errors**2))
+
+        # Optional L2 regularization term (ridge penalty) on the weight.
+        reg_term = 0.0
+        if self.config.l2_reg > 0.0 and self.weight is not None:
+            reg_term = float(self.config.l2_reg * (self.weight**2))
+
+        return mse + reg_term
 
     def compute_gradients(
         self,
@@ -140,7 +157,7 @@ class LinearRegression:
         y_true: np.ndarray,
         y_pred: np.ndarray,
     ) -> Tuple[float, float]:
-        """
+        r"""
         Compute gradients of the MSE loss with respect to weight and bias.
 
         For the model \\( \\hat{y} = w x + b \\) and MSE loss:
@@ -181,10 +198,14 @@ class LinearRegression:
         dw = (-2.0 / n_samples) * float(np.sum(x_flat * errors))
         db = (-2.0 / n_samples) * float(np.sum(errors))
 
+        # L2 regularization gradient: d/dw (lambda * w^2) = 2 * lambda * w
+        if self.config.l2_reg > 0.0 and self.weight is not None:
+            dw += 2.0 * float(self.config.l2_reg * self.weight)
+
         return dw, db
 
     def update_parameters(self, dw: float, db: float) -> None:
-        """
+        r"""
         Update model parameters using gradient descent.
 
         The update rule is:
