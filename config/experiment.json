@@ -1,0 +1,11 @@
+{
+  "learning_rate": 0.01,
+  "epochs": 1500,
+  "random_seed": 123,
+  "test_split": 0.25,
+  "data_path": "data/sample_dataset.csv",
+  "model_path": "artifacts/linear_regression_model.npz",
+  "plots_dir": "artifacts/plots",
+  "l2_reg": 0.0
+}
+
